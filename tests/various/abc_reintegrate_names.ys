@@ -1,0 +1,23 @@
+# abc9 reintegration must keep a wire literally named "N[1]" apart from bit 1
+# of a bus "N": both used to be looked up under the same name, which shorted
+# them (inputs) or left one of them undriven (outputs).
+
+read_verilog <<EOT
+module top(input [1:0] N, input \N[1] , output y);
+	assign y = N[0] ^ N[1] ^ \N[1] ;
+endmodule
+EOT
+proc
+techmap
+equiv_opt -assert abc9 -lut 4
+
+design -reset
+read_verilog <<EOT
+module top(input a, b, c, output [1:0] Y, output \Y[1] );
+	assign Y = {a & b, a | b};
+	assign \Y[1] = a ^ c;
+endmodule
+EOT
+proc
+techmap
+equiv_opt -assert abc9 -lut 4
