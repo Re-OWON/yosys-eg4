@@ -1,0 +1,14 @@
+# synth_anlogic -eg4: block RAM -> EG_PHY_BRAM / EG_PHY_BRAM32K
+read_verilog <<EOT
+module top(input clk, we, input [9:0] wa, ra, input [7:0] wd, output reg [7:0] rd);
+  reg [7:0] mem [0:1023];
+  always @(posedge clk) begin
+    if (we) mem[wa] <= wd;
+    rd <= mem[ra];
+  end
+endmodule
+EOT
+synth_anlogic -eg4 -top top
+cd top
+select -assert-min 1 t:EG_PHY_BRAM t:EG_PHY_BRAM32K
+select -assert-none t:$mem* t:$mem_v2

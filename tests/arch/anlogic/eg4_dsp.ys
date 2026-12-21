@@ -1,0 +1,10 @@
+# synth_anlogic -eg4: multiplier -> EG_PHY_MULT18
+read_verilog <<EOT
+module top(input [15:0] a, b, output [31:0] p);
+  assign p = a * b;
+endmodule
+EOT
+synth_anlogic -eg4 -top top
+cd top
+select -assert-count 1 t:EG_PHY_MULT18
+select -assert-none t:$mul

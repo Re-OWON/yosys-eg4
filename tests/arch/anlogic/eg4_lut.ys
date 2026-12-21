@@ -1,0 +1,11 @@
+# synth_anlogic -eg4: logic -> LUT4 (+ $lut with 5/6 inputs, mapped by the EG4 packer)
+read_verilog <<EOT
+module top(input [3:0] a, input [5:0] b, output y, output z);
+  assign y = ^a;
+  assign z = (b[0] & b[1]) | (b[2] ^ b[3]) | (b[4] & ~b[5]);
+endmodule
+EOT
+synth_anlogic -eg4 -top top -lut 4
+cd top
+select -assert-min 1 t:LUT4
+select -assert-none t:LUT4 %% t:* %D
