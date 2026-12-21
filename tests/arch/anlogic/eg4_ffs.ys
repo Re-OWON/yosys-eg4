@@ -1,0 +1,16 @@
+# synth_anlogic -eg4: flip-flop kinds -> DFF (REGSET = set/reset and power-up value), latch -> DFF DFFMODE LATCH
+read_verilog <<EOT
+module top(input clk, rst, en, d, g, output reg q0, q1, q2, q3);
+  always @(posedge clk or posedge rst) if (rst) q0 <= 1'b0; else if (en) q0 <= d;
+  always @(negedge clk) if (rst) q1 <= 1'b1; else q1 <= d;
+  always @(posedge clk) q2 <= d;
+  always @* if (g) q3 = d;
+endmodule
+EOT
+synth_anlogic -eg4 -top top
+cd top
+select -assert-count 4 t:DFF
+select -assert-count 1 t:DFF r:DFFMODE=LATCH %i
+select -assert-count 1 t:DFF r:REGSET=SET %i
+select -assert-count 1 t:DFF r:CLKMUX=INV %i
+select -assert-none t:DFF t:LUT4 t:$lut %% t:* %D

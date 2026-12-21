@@ -1,0 +1,12 @@
+# synth_anlogic -eg4: small RAM with asynchronous read -> EG_LOGIC_DRAM16X4
+read_verilog <<EOT
+module top(input clk, we, input [3:0] wa, ra, input [3:0] wd, output [3:0] rd);
+  reg [3:0] mem [0:15];
+  always @(posedge clk) if (we) mem[wa] <= wd;
+  assign rd = mem[ra];
+endmodule
+EOT
+synth_anlogic -eg4 -top top
+cd top
+select -assert-count 1 t:EG_LOGIC_DRAM16X4
+select -assert-none t:$mem* t:$mem_v2

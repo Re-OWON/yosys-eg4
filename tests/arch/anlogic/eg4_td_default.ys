@@ -1,0 +1,14 @@
+# synth_anlogic without -eg4 keeps the TD cell set; the -eg4 options are refused without -eg4
+read_verilog <<EOT
+module top(input clk, input [7:0] a, b, output reg [7:0] s);
+  always @(posedge clk) s <= a + b;
+endmodule
+EOT
+design -save in
+synth_anlogic -top top
+cd top
+select -assert-min 1 t:AL_MAP_SEQ
+select -assert-none t:DFF t:LUT4
+design -load in
+logger -expect error "need -eg4" 1
+synth_anlogic -top top -lut 4

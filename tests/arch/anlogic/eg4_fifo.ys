@@ -1,0 +1,12 @@
+# synth_anlogic -eg4: TD's EG_LOGIC_FIFO (one FIFO8K block) -> EG_PHY_FIFO
+read_verilog -lib +/anlogic/eg4_cells_bb.v
+read_verilog <<EOT
+module top(input rst, clkw, clkr, we, re, input [8:0] di, output [8:0] do, output empty, full);
+  EG_LOGIC_FIFO #(.DATA_WIDTH_W(9), .DATA_DEPTH_W(1024)) f (.rst(rst), .di(di), .do(do), .clkw(clkw), .we(we),
+    .clkr(clkr), .re(re), .ore(1'b0), .csw(3'b111), .csr(3'b111), .empty_flag(empty), .full_flag(full));
+endmodule
+EOT
+synth_anlogic -eg4 -top top
+cd top
+select -assert-count 1 t:EG_PHY_FIFO
+select -assert-none t:EG_LOGIC_FIFO
