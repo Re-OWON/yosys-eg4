@@ -88,6 +88,19 @@ void reintegrate(RTLIL::Module *module, bool dff_mode, bool stdcell_mode, std::s
 	int co_count = design->scratchpad_get_int("read_aiger.co_count", 0);
 
 	dict<RTLIL::IdString, std::pair<int,int>> wideports_cache;
+	// The map file names each bit as (symbol, index). The name "N[k]" built from (N, k) is the same
+	// name as the bit (N[k], 0) of a wire that is literally named N[k], so name lookups could short
+	// such wires or give them the wrong size. Track the bits by (symbol, index) here and only choose
+	// the final names once all bits are known.
+	dict<std::pair<IdString, int>, RTLIL::Wire*> bit_wires;
+	auto bit_wire = [&](IdString symbol, int index) -> RTLIL::Wire* {
+		auto it = bit_wires.find({symbol, index});
+		return it == bit_wires.end() ? nullptr : it->second;
+	};
+	auto bit_name = [&](IdString symbol, int index) -> IdString {
+		IdString name = index == 0 ? symbol : indexed_name(design, symbol, index);
+		return mapped_mod->wire(name) ? design->twines().add(NEW_ID) : name;
+	};
 	dict<RTLIL::IdString, PseudoPo> pseudopos;
 	dict<RTLIL::IdString, KeptWire> keptwires;
 	dict<int, std::pair<RTLIL::IdString, int>> names;
@@ -113,33 +126,19 @@ void reintegrate(RTLIL::Module *module, bool dff_mode, bool stdcell_mode, std::s
 				log_assert(wire->port_input);
 				std::string message = stringf("Renaming input %s", wire);
 
-				RTLIL::Wire *existing = nullptr;
-				IdString name_ref;
-				if (index == 0) {
-					name_ref = escaped_ref;
-					// Cope with the fact that a CI might be identical
-					// to a PI (necessary due to ABC); in those cases
-					// simply connect the latter to the former
-					existing = mapped_mod->wire(name_ref);
-					if (!existing)
-						mapped_mod->rename(wire, name_ref);
-					else {
-						wire->port_input = false;
-						mapped_mod->connect(wire, existing);
-					}
-					log_debug("%s -> %s\n", message, design->twines().unescaped_str(escaped_ref));
+				// Cope with the fact that a CI might be identical
+				// to a PI (necessary due to ABC); in those cases
+				// simply connect the latter to the former
+				RTLIL::Wire *existing = bit_wire(escaped_ref, index);
+				if (!existing) {
+					mapped_mod->rename(wire, bit_name(escaped_ref, index));
+					bit_wires[{escaped_ref, index}] = wire;
 				}
 				else {
-					name_ref = indexed_name(design, escaped_ref, index);
-					existing = mapped_mod->wire(name_ref);
-					if (!existing)
-						mapped_mod->rename(wire, name_ref);
-					else {
-						mapped_mod->connect(wire, existing);
-						wire->port_input = false;
-					}
-					log_debug("%s -> %s\n", message, design->twines().unescaped_str(name_ref));
+					wire->port_input = false;
+					mapped_mod->connect(wire, existing);
 				}
+				log_debug("%s -> %s[%d]\n", message, design->twines().unescaped_str(escaped_ref), index);
 
 				if (!existing) {
 					auto r = wideports_cache.insert(escaped_ref);
@@ -160,36 +159,20 @@ void reintegrate(RTLIL::Module *module, bool dff_mode, bool stdcell_mode, std::s
 				log_assert(wire->port_output);
 				std::string message = stringf("Renaming output %s", wire);
 
-				RTLIL::Wire *existing;
-				IdString name_ref;
-				if (index == 0) {
-					name_ref = escaped_ref;
-					// Cope with the fact that a CO might be identical
-					// to a PO (necessary due to ABC); in those cases
-					// simply connect the latter to the former
-					existing = mapped_mod->wire(name_ref);
-					if (!existing)
-						mapped_mod->rename(wire, name_ref);
-					else {
-						wire->port_output = false;
-						existing->port_output = true;
-						mapped_mod->connect(wire, existing);
-						wire = existing;
-					}
-					log_debug("%s -> %s\n", message, design->twines().unescaped_str(escaped_ref));
+				// Cope with the fact that a CO might be identical
+				// to a PO (necessary due to ABC); in those cases
+				// simply connect the latter to the former
+				RTLIL::Wire *existing = bit_wire(escaped_ref, index);
+				if (!existing) {
+					mapped_mod->rename(wire, bit_name(escaped_ref, index));
+					bit_wires[{escaped_ref, index}] = wire;
 				}
 				else {
-					name_ref = indexed_name(design, escaped_ref, index);
-					existing = mapped_mod->wire(name_ref);
-					if (!existing)
-						mapped_mod->rename(wire, name_ref);
-					else {
-						wire->port_output = false;
-						existing->port_output = true;
-						mapped_mod->connect(wire, existing);
-					}
-					log_debug("%s -> %s\n", message, design->twines().unescaped_str(name_ref));
+					wire->port_output = false;
+					existing->port_output = true;
+					mapped_mod->connect(wire, existing);
 				}
+				log_debug("%s -> %s[%d]\n", message, design->twines().unescaped_str(escaped_ref), index);
 
 				if (!existing) {
 					auto r = wideports_cache.insert(escaped_ref);
@@ -242,6 +225,22 @@ void reintegrate(RTLIL::Module *module, bool dff_mode, bool stdcell_mode, std::s
 		}
 	}
 
+	// Move every member of a wide group to a fresh name (a member may hold the name of
+	// another group), then give each single-bit group its plain symbol name back.
+	for (auto &wp : wideports_cache)
+		if (!(wp.second.first == 0 && wp.second.second == 0))
+			for (int i = wp.second.first; i <= wp.second.second; i++)
+				if (RTLIL::Wire *member = bit_wire(wp.first, i))
+					mapped_mod->rename(member, NEW_ID);
+	for (auto &wp : wideports_cache)
+		if (wp.second.first == 0 && wp.second.second == 0) {
+			RTLIL::Wire *single = bit_wires.at({wp.first, 0});
+			if (single->name != wp.first) {
+				log_assert(!mapped_mod->wire(wp.first));
+				mapped_mod->rename(single, wp.first);
+			}
+		}
+
 	for (auto &wp : wideports_cache) {
 		IdString name = wp.first;
 		int min = wp.second.first;
@@ -249,30 +248,25 @@ void reintegrate(RTLIL::Module *module, bool dff_mode, bool stdcell_mode, std::s
 		if (min == 0 && max == 0)
 			continue;
 
-		RTLIL::Wire *wire = mapped_mod->wire(name);
-		if (wire)
-			mapped_mod->rename(wire, indexed_name(design, name, 0));
-
 		// Do not make ports with a mix of input/output into
 		// wide ports
 		bool port_input = false, port_output = false;
 		for (int i = min; i <= max; i++) {
-			IdString other_name = indexed_name(design, name, i);
-			RTLIL::Wire *other_wire = mapped_mod->wire(other_name);
+			RTLIL::Wire *other_wire = bit_wire(name, i);
 			if (other_wire) {
 				port_input = port_input || other_wire->port_input;
 				port_output = port_output || other_wire->port_output;
 			}
 		}
 
-		wire = mapped_mod->addWire(name, max-min+1);
+		log_assert(!mapped_mod->wire(name));
+		RTLIL::Wire *wire = mapped_mod->addWire(name, max-min+1);
 		wire->start_offset = min;
 		wire->port_input = port_input;
 		wire->port_output = port_output;
 
 		for (int i = min; i <= max; i++) {
-			IdString other_name = indexed_name(design, name, i);
-			RTLIL::Wire *other_wire = mapped_mod->wire(other_name);
+			RTLIL::Wire *other_wire = bit_wire(name, i);
 			if (other_wire) {
 				other_wire->port_input = false;
 				other_wire->port_output = false;
