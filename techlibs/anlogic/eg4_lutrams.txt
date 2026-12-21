@@ -1,0 +1,15 @@
+# [infer] yosys memory_libmap library: distributed RAM 16 x 4 (one RAMW LSLICE + two DPRAM MSLICEs of a tile,
+# lutrams_eg4_map.v), synchronous write (rising edge), asynchronous read, initial contents = the LUT INITs
+# (as TD's mapping, oracle tools/sim/tests/t_mem.v, t_dinit.v)
+ram distributed $__EG4_DRAM16X4_ {
+	abits 4;
+	width 4;
+	cost 4;
+	init any;
+	prune_rom;
+	port sw "W" {
+		clock posedge;
+	}
+	port ar "R" {
+	}
+}

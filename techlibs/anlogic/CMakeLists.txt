@@ -9,26 +9,32 @@ yosys_pass(synth_anlogic
 	synth_anlogic.cc
 	REQUIRES
 		abc
+		abc9
 		anlogic_eqn
 		anlogic_fixcarry
 		blackbox
 		check
 		clean
 		deminout
+		delete
 		dfflegalize
 		flatten
 		hierarchy
 		memory_libmap
 		memory_map
 		opt
+		opt_clean
 		opt_expr
 		proc
 		read_verilog
+		scratchpad
+		setattr
 		simplemap
 		stat
 		synth
 		techmap
 		tribuf
+		wreduce
 		write_edif
 		write_json
 	DATA_DIR
@@ -42,4 +48,13 @@ yosys_pass(synth_anlogic
 		lutrams_map.v
 		brams.txt
 		brams_map.v
+		eg4_cells_bb.v
+		eg4_cells_sim.v
+		eg4_cells_map.v
+		eg4_brams.txt
+		eg4_brams_map.v
+		eg4_lutrams.txt
+		eg4_lutrams_map.v
+		eg4_dsp_map.v
+		eg4_fifo_map.v
 )
