@@ -1,0 +1,48 @@
+# yosys memory_libmap library for the nextpnr eg4 flow ([infer]; mapped by brams_eg4_map.v to EG_PHY_BRAM /
+# EG_PHY_BRAM32K in decoded form, i.e. the settings and pin use TD's own mapping decodes to).
+# Initial contents: INIT is the physical layout (9K: 1024 words of 9 bits, word k = {INITP bit k, INIT byte k};
+# 32K: bytes linear), checked against TD (work/nextpnr-eg4/infer/td_lb, tools/sim/tests/t_binit.v).
+# Same-port read during write: output unchanged ("no_change", WRITEMODE NORMAL, as the simulation model; not
+# measured on hardware). Cross-port collisions are not declared: yosys emulates read-old behaviour in logic.
+
+# simple dual-port 9K, 512 x 18 (PDPW8K), as TD infers it (the deep image's trace_mem: write port A,
+# synchronous read port B, separate clocks)
+ram block $__EG4_PDP18_ {
+	abits 9;
+	width 18;
+	cost 64;
+	init no_undef;
+	port sw "W" {
+		clock posedge;
+		clken;
+	}
+	port sr "R" {
+		clock posedge;
+	}
+}
+
+# true dual-port 9K (DP8K): 8K x 1, 4K x 2, 2K x 4, 1K x 9 per port
+ram block $__EG4_TDP9K_ {
+	abits 13;
+	widths 1 2 4 9 per_port;
+	cost 65;
+	init no_undef;
+	port srsw "A" "B" {
+		clock posedge;
+		clken;
+		rdwr no_change;
+	}
+}
+
+# BRAM32K (DP16K): 2K x 16 or 4K x 8 per port
+ram block $__EG4_BRAM32K_ {
+	abits 12;
+	widths 8 16 per_port;
+	cost 192;
+	init no_undef;
+	port srsw "A" "B" {
+		clock posedge;
+		clken;
+		rdwr no_change;
+	}
+}
