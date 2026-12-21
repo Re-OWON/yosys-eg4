@@ -80,7 +80,8 @@ struct SynthAnlogicPass : public ScriptPass
 		log("        map for the nextpnr-himbaechel EG4 flow (EG4S20) instead of the TD flow:\n");
 		log("        output cells LUT4 / DFF / AL_MAP_ADDER (+/anlogic/eg4_cells_sim.v), $lut\n");
 		log("        cells with 5 or 6 inputs, EG_PHY_BRAM / BRAM32K / FIFO / MULT18 and\n");
-		log("        EG_LOGIC_DRAM16X4 (+/anlogic/eg4_cells_bb.v). The options below apply\n");
+		log("        16 x 4 distributed RAM as EG_PHY_LSLICE RAMW + EG_PHY_MSLICE DPRAM\n");
+		log("        (+/anlogic/eg4_cells_bb.v). The options below apply\n");
 		log("        to -eg4 only; -noflatten, -edif and -json with -eg4: see the script.\n");
 		log("\n");
 		log("    -lut <spec>\n");
