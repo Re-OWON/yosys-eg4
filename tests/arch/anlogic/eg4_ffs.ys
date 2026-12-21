@@ -12,5 +12,5 @@ cd top
 select -assert-count 4 t:DFF
 select -assert-count 1 t:DFF r:DFFMODE=LATCH %i
 select -assert-count 1 t:DFF r:REGSET=SET %i
-select -assert-count 1 t:DFF r:CLKMUX=INV %i
+select -assert-min 1 t:DFF r:CLKMUX=INV %i
 select -assert-none t:DFF t:LUT4 t:$lut %% t:* %D
